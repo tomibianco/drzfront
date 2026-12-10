@@ -35,7 +35,14 @@ import { useProjects, usePermissions } from "@/lib/hooks"
 import { useOfflineReports } from "@/lib/hooks/useOfflineReports"
 import { reportsService, workersService } from "@/lib/api"
 import type { CreateReportDTO, WeatherType, ActivityEntry, ActivityCategory, DailyReport, WorkerFunction } from "@/lib/types"
-import { WEATHER_LABELS, ACTIVITY_CATEGORIES } from "@/lib/constants/activities"
+import {
+  WEATHER_LABELS,
+  ACTIVITY_CATEGORIES,
+  PROJECT_TYPE_LABELS,
+  categoryBelongsTo,
+  componentLabel,
+  requiresComponent,
+} from "@/lib/constants/activities"
 
 interface Activity {
   id: string
@@ -176,6 +183,52 @@ export function DailyReportForm({ onBack, existingReport }: DailyReportFormProps
       cancelled = true
     }
   }, [existingReport, canUseWorkforce])
+
+  // Tipo del proyecto elegido: decide el catálogo de actividades (Solar o BESS)
+  const selectedProjectType = projects.find(p => p.id === selectedProject)?.projectType ?? "solar"
+
+  // Cambiar a un proyecto de otro tipo descarta las actividades cargadas: son
+  // del otro catálogo y el backend las rechazaría. Ids nuevos para que cada
+  // ActivityForm arranque de cero.
+  useEffect(() => {
+    const foreign = activities.some(
+      (a) => a.category && !categoryBelongsTo(a.category, selectedProjectType),
+    )
+    if (!foreign) return
+    setActivities([
+      {
+        id: Math.random().toString(36).substr(2, 9),
+        description: "",
+        quantity: "",
+        unit: "",
+        location: "",
+        workers: "",
+        observations: "",
+        category: undefined,
+        subActivity: undefined,
+        component: undefined,
+      },
+    ])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProjectType])
+
+  /**
+   * Las mismas reglas de tipo que aplica el backend, para avisar antes:
+   * actividades del catálogo del proyecto y equipo obligatorio donde lo es.
+   */
+  const findActivityTypeError = (): string | null => {
+    for (const [index, a] of activities.entries()) {
+      if (!a.category) continue
+      if (!categoryBelongsTo(a.category, selectedProjectType)) {
+        return `La actividad ${index + 1} no corresponde a un proyecto ${PROJECT_TYPE_LABELS[selectedProjectType]}.`
+      }
+      const category = a.category as ActivityCategory
+      if (a.subActivity && requiresComponent(category) && !a.component) {
+        return `Actividad ${index + 1}: elegí el ${componentLabel(category).toLowerCase()}.`
+      }
+    }
+    return null
+  }
 
   // Cambiar de proyecto descarta el listado: era la plantilla de otra obra
   useEffect(() => {
@@ -531,6 +584,12 @@ export function DailyReportForm({ onBack, existingReport }: DailyReportFormProps
       showError(numericError.title, numericError.message)
       return
     }
+
+    const typeError = findActivityTypeError()
+    if (typeError) {
+      showError("Actividad inválida", typeError)
+      return
+    }
     
     // Validar que hay al menos una actividad con descripción
     const activitiesWithDescription = activities.filter(a => a.description && a.description.trim() !== "")
@@ -546,7 +605,7 @@ export function DailyReportForm({ onBack, existingReport }: DailyReportFormProps
         const categoryLabel = ACTIVITY_CATEGORIES[firstActivity.category as ActivityCategory]?.label ?? firstActivity.category
         errorMessage = `Has seleccionado la categoría "${categoryLabel}" pero falta seleccionar una SUB-ACTIVIDAD. Por favor haz clic en una de las opciones que aparecen debajo.`
       } else if (!firstActivity.category) {
-        errorMessage = "Debes hacer clic en una CATEGORÍA (Hincado, Trackers, Módulos, etc.) y luego en una SUB-ACTIVIDAD para completar la actividad."
+        errorMessage = "Debes hacer clic en una CATEGORÍA y luego en una SUB-ACTIVIDAD para completar la actividad."
       }
       
       showError("Actividad Incompleta", errorMessage)
@@ -591,6 +650,12 @@ export function DailyReportForm({ onBack, existingReport }: DailyReportFormProps
     const numericError = findNumericError()
     if (numericError) {
       showError(numericError.title, numericError.message)
+      return
+    }
+
+    const typeError = findActivityTypeError()
+    if (typeError) {
+      showError("Actividad inválida", typeError)
       return
     }
 
@@ -1150,6 +1215,7 @@ export function DailyReportForm({ onBack, existingReport }: DailyReportFormProps
                 activity={activity}
                 index={index + 1}
                 onUpdate={updateActivity}
+                projectType={selectedProjectType}
                 onRemove={() => removeActivity(activity.id)}
                 canRemove={activities.length > 1}
               />

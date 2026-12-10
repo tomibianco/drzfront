@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { projectTotalsService } from '@/lib/api/project-totals';
-import type { ProjectTotalManualItem, ProjectTotals, TotalsImportResult } from '@/lib/types';
+import type { ProjectTotalManualItem, ProjectTotals, ProjectType, TotalsImportResult } from '@/lib/types';
 
 interface UseProjectTotalsReturn {
   /** El catálogo completo cruzado con lo cargado (ver getFullCatalog). */
@@ -13,7 +13,7 @@ interface UseProjectTotalsReturn {
   loadTotals: (projectId: string) => Promise<void>;
   importTemplate: (projectId: string, file: File) => Promise<TotalsImportResult>;
   saveItems: (projectId: string, items: ProjectTotalManualItem[]) => Promise<void>;
-  downloadTemplate: () => Promise<void>;
+  downloadTemplate: (projectType: ProjectType) => Promise<void>;
 }
 
 export function useProjectTotals(): UseProjectTotalsReturn {
@@ -55,8 +55,8 @@ export function useProjectTotals(): UseProjectTotalsReturn {
     }
   }, []);
 
-  const downloadTemplate = useCallback(async () => {
-    await projectTotalsService.downloadTemplate();
+  const downloadTemplate = useCallback(async (projectType: ProjectType) => {
+    await projectTotalsService.downloadTemplate(projectType);
   }, []);
 
   return {

@@ -31,7 +31,14 @@ describe('projectTotalsService', () => {
   it('descarga la plantilla con nombre de archivo', async () => {
     await projectTotalsService.downloadTemplate();
     expect(apiClient.downloadFile).toHaveBeenCalledWith(
-      '/project-totals/template', 'Plantilla_Totales.xlsx',
+      '/project-totals/template?projectType=solar', 'Plantilla_Totales.xlsx',
+    );
+  });
+
+  it('descarga la plantilla BESS para un proyecto BESS', async () => {
+    await projectTotalsService.downloadTemplate('bess');
+    expect(apiClient.downloadFile).toHaveBeenCalledWith(
+      '/project-totals/template?projectType=bess', 'Plantilla_Totales_BESS.xlsx',
     );
   });
 

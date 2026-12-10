@@ -1,4 +1,4 @@
-import type { ActivityCategory } from "@/lib/types";
+import type { ActivityCategory, ProjectType } from "@/lib/types";
 
 // ============================================
 // CATEGORÍAS DE ACTIVIDADES
@@ -60,11 +60,23 @@ export interface ActivityCategoryConfig {
     excludedCombinations?: ReadonlyArray<readonly [string, string]>;
     /** Solo "Otras": el usuario escribe descripción y unidad. */
     isCustom?: boolean;
+    /**
+     * El tercer selector es obligatorio. Solo Montaje de Equipos (BESS): el
+     * equipo ES el ítem del alcance; sin él, el avance no lo cuenta.
+     */
+    componentRequired?: boolean;
 }
 
-export const ACTIVITY_CATEGORIES: Record<
-    ActivityCategory,
-    ActivityCategoryConfig
+/** "Otras" es la misma en los dos tipos de proyecto: libre, sin alcance ni peso. */
+const OTRAS: ActivityCategoryConfig = {
+    id: "otras",
+    label: "Otras",
+    isCustom: true,
+};
+
+// ─── Catálogo Solar ──────────────────────────────────────────
+export const SOLAR_ACTIVITY_CATEGORIES: Partial<
+    Record<ActivityCategory, ActivityCategoryConfig>
 > = {
     movilizacion: {
         id: "movilizacion",
@@ -252,12 +264,178 @@ export const ACTIVITY_CATEGORIES: Record<
             { label: "Comisionado CMM", unit: "gl" },
         ],
     },
-    otras: {
-        id: "otras",
-        label: "Otras",
-        isCustom: true,
-    },
+    otras: OTRAS,
 };
+
+// ─── Catálogo BESS ───────────────────────────────────────────
+// Proyectos de almacenamiento en baterías. Espejo de BESS_CATALOG en
+// `src/core/activity_catalog.py`. Los ids llevan el prefijo `bess` para no
+// chocar con los de Solar.
+
+/** Opciones del tercer selector de Montaje de Equipos y Conexionado. */
+export const BESS_EQUIPMENT = [
+    "MVS",
+    "BESS",
+    "Skid SSAA",
+    "Grupo Electrógeno",
+    "Tableros",
+] as const;
+
+export const BESS_ACTIVITY_CATEGORIES: Partial<
+    Record<ActivityCategory, ActivityCategoryConfig>
+> = {
+    bessMovimientoSuelos: {
+        id: "bessMovimientoSuelos",
+        label: "Movimiento de Suelos",
+        subActivities: [
+            { label: "Camino de Acceso: Apertura de Traza", unit: "m" },
+            { label: "Camino de Acceso: Compactación Subbase", unit: "m³" },
+            { label: "Camino de Acceso: Base", unit: "m³" },
+            { label: "Desbroce / Escarpe Capa Superficial", unit: "m²" },
+            { label: "Tratamiento de la Subrasante", unit: "m²" },
+            { label: "Terraplén: Capa de Suelo Mejorado", unit: "m³" },
+            { label: "Terraplén: Capa de Material Seleccionado", unit: "m³" },
+            { label: "Ejecución de Drenajes", unit: "m³" },
+        ],
+    },
+    bessMuroPerimetral: {
+        id: "bessMuroPerimetral",
+        label: "Muro Perimetral",
+        subActivities: [
+            { label: "Replanteo y Zanjeo", unit: "m" },
+            { label: "Posicionamiento de Postes", unit: "ud" },
+            { label: "Hormigonado de Postes", unit: "m³" },
+            { label: "Instalación de Placas", unit: "ud" },
+            { label: "Armado e Instalación del Portón de Acceso", unit: "%" },
+        ],
+    },
+    bessMallaPat: {
+        id: "bessMallaPat",
+        label: "Malla PAT",
+        subActivities: [
+            { label: "Zanjeo", unit: "m" },
+            { label: "Tendido de Cobre", unit: "m" },
+            { label: "Ejecución de Uniones", unit: "ud" },
+            { label: "Tapado de Zanja", unit: "m" },
+        ],
+    },
+    bessFundaciones: {
+        id: "bessFundaciones",
+        label: "Montaje de Fundaciones",
+        subActivities: [
+            { label: "BESS", unit: "ud" },
+            { label: "MVS", unit: "ud" },
+            { label: "Skid SSAA", unit: "ud" },
+            { label: "Grupo Electrógeno", unit: "ud" },
+            { label: "Edificio CMM", unit: "ud" },
+            { label: "Bandejas Portacables", unit: "m" },
+            { label: "Tableros SSAA e Iluminación", unit: "ud" },
+        ],
+    },
+    bessTendidoCable: {
+        id: "bessTendidoCable",
+        label: "Tendido de Cable",
+        subActivities: [
+            { label: "Zanjeo MT", unit: "m" },
+            { label: "Tendido de Cable MT", unit: "m" },
+            { label: "Tendido de Tritubos", unit: "m" },
+            { label: "Colocación de Cámaras de Inspección", unit: "ud" },
+            { label: "Tapado de Zanja MT", unit: "m" },
+            { label: "Tendido de FO", unit: "m" },
+            { label: "Tendido de Cables de Comunicación", unit: "m" },
+            { label: "Montaje de Bandejas Portacables", unit: "m" },
+            { label: "Tendido de Cables BT CC", unit: "m" },
+            { label: "Tendido de Cables BT CA", unit: "m" },
+        ],
+    },
+    bessMontajeEquipos: {
+        id: "bessMontajeEquipos",
+        label: "Montaje de Equipos y Conexionado",
+        subActivities: [
+            { label: "Montaje", unit: "ud" },
+            { label: "Conexionado", unit: "ud" },
+        ],
+        components: BESS_EQUIPMENT,
+        componentsLabel: "Equipo",
+        componentRequired: true,
+    },
+    bessTerminales: {
+        id: "bessTerminales",
+        label: "Ejecución de Terminales",
+        subActivities: [
+            { label: "Cables BT CC", unit: "ud" },
+            { label: "Cables BT CA", unit: "ud" },
+            { label: "Cables MT", unit: "ud" },
+            { label: "FO", unit: "ud" },
+            { label: "Cables de Comunicación", unit: "ud" },
+            { label: "Cobre (Cu)", unit: "ud" },
+        ],
+    },
+    bessEnsayos: {
+        id: "bessEnsayos",
+        label: "Ensayos Eléctricos",
+        subActivities: [
+            { label: "Cables BT CC", unit: "%" },
+            { label: "Cables BT CA", unit: "%" },
+            { label: "Cables MT", unit: "%" },
+            { label: "Cables FO", unit: "%" },
+            { label: "Cables de Comunicación", unit: "%" },
+            { label: "PAT", unit: "%" },
+        ],
+    },
+    otras: OTRAS,
+};
+
+/**
+ * Todas las categorías de los dos catálogos, por id. Sirve para BUSCAR una
+ * categoría (etiqueta, unidad, sub-actividades): los ids no se repiten entre
+ * catálogos. Lo que RECORRE el catálogo de un proyecto (selector del parte,
+ * filtros, Curva S) tiene que usar `activityCategoriesFor(tipo)`.
+ */
+export const ACTIVITY_CATEGORIES = {
+    ...SOLAR_ACTIVITY_CATEGORIES,
+    ...BESS_ACTIVITY_CATEGORIES,
+} as Record<ActivityCategory, ActivityCategoryConfig>;
+
+/** Nombre visible de cada tipo de proyecto. */
+export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
+    solar: "Solar",
+    bess: "BESS",
+};
+
+/** Las categorías de un tipo de proyecto, en el orden del formulario. */
+export function activityCategoriesFor(
+    projectType?: ProjectType | null,
+): ActivityCategoryConfig[] {
+    const catalog =
+        projectType === "bess" ? BESS_ACTIVITY_CATEGORIES : SOLAR_ACTIVITY_CATEGORIES;
+    return Object.values(catalog) as ActivityCategoryConfig[];
+}
+
+/**
+ * Categorías para los filtros por actividad (Avances, historial de partes):
+ * las de los tipos de proyecto indicados, sin repetir "Otras" y dejándola al
+ * final. Con un proyecto elegido va su tipo; con "todos", los tipos presentes.
+ */
+export function filterCategoriesFor(
+    projectTypes: ReadonlyArray<ProjectType>,
+    { includeCustom = true }: { includeCustom?: boolean } = {},
+): ActivityCategoryConfig[] {
+    const types: ProjectType[] = projectTypes.length ? [...new Set(projectTypes)] : ["solar"];
+    const ordered = (["solar", "bess"] as ProjectType[]).filter((t) => types.includes(t));
+    const list = ordered.flatMap((t) => activityCategoriesFor(t).filter((c) => !c.isCustom));
+    return includeCustom ? [...list, OTRAS] : list;
+}
+
+/** True si la categoría es del catálogo de ese tipo de proyecto ("Otras" vale en los dos). */
+export function categoryBelongsTo(
+    category: string,
+    projectType?: ProjectType | null,
+): boolean {
+    const catalog =
+        projectType === "bess" ? BESS_ACTIVITY_CATEGORIES : SOLAR_ACTIVITY_CATEGORIES;
+    return category in catalog;
+}
 
 /** Sub-actividades válidas de una categoría (vacío si no tiene). */
 export function subActivityLabels(category: ActivityCategory): string[] {
@@ -311,7 +489,12 @@ export function acceptsComponent(category: ActivityCategory): boolean {
     return componentOptions(category).length > 0;
 }
 
-// Lista de categorías para filtros y selectores
+/** True si el tercer selector es obligatorio en esa categoría. */
+export function requiresComponent(category: ActivityCategory): boolean {
+    return Boolean(ACTIVITY_CATEGORIES[category]?.componentRequired);
+}
+
+// Lista de categorías para filtros y selectores (los dos catálogos)
 export const ACTIVITY_CATEGORY_LIST = Object.values(ACTIVITY_CATEGORIES);
 
 // Categorías para el selector de reportes (sin "otras")

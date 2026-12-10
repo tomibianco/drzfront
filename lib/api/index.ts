@@ -4,6 +4,7 @@ export { apiClient, setTokenGetter, getAuthToken, isApiError, getErrorMessage } 
 // Servicios
 export { projectsService } from './projects';
 export { projectTotalsService } from './project-totals';
+export { projectWeightsService } from './project-weights';
 export { reportsService } from './reports';
 export { machineryService } from './machinery';
 export { equipmentService } from './equipment';

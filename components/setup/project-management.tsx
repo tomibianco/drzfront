@@ -10,17 +10,59 @@ import { Loader2, Upload, X, PenLine } from "lucide-react"
 import { TotalsSetup } from "./totals-setup"
 import { TheoreticalCurveSetup } from "./theoretical-curve-setup"
 import { WorkersSetup } from "./workers-setup"
+import { WeightsSetup } from "./weights-setup"
 import { useProjects, usePermissions } from "@/lib/hooks"
 import { projectsService } from "@/lib/api"
 import { validateImageFile } from "@/lib/utils/sanitize"
-import type { Project, CreateProjectDTO } from "@/lib/types"
+import { PROJECT_TYPE_LABELS } from "@/lib/constants/activities"
+import type { Project, CreateProjectDTO, ProjectType } from "@/lib/types"
+
+type SetupTarget = { projectId: string; projectName: string; projectType: ProjectType }
+
+const PROJECT_TYPES: ProjectType[] = ["solar", "bess"]
+
+/** Selector Solar / BESS. */
+function ProjectTypeSelector({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: ProjectType
+  onChange: (value: ProjectType) => void
+  disabled?: boolean
+}) {
+  return (
+    <div role="radiogroup" aria-label="Tipo de proyecto" className="inline-flex rounded-md border border-border overflow-hidden">
+      {PROJECT_TYPES.map((type) => (
+        <button
+          key={type}
+          type="button"
+          role="radio"
+          aria-checked={value === type}
+          disabled={disabled}
+          onClick={() => onChange(type)}
+          className={`px-4 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            value === type
+              ? "bg-primary text-primary-foreground"
+              : "bg-transparent text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          {PROJECT_TYPE_LABELS[type]}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function ProjectManagement() {
   const [showNewForm, setShowNewForm] = useState(false)
-  const [showTotalsForm, setShowTotalsForm] = useState<{ projectId: string; projectName: string } | null>(null)
-  const [showCurveForm, setShowCurveForm] = useState<{ projectId: string; projectName: string } | null>(null)
+  const [showTotalsForm, setShowTotalsForm] = useState<SetupTarget | null>(null)
+  const [showCurveForm, setShowCurveForm] = useState<SetupTarget | null>(null)
+  const [showWeightsForm, setShowWeightsForm] = useState<SetupTarget | null>(null)
   const [showWorkersForm, setShowWorkersForm] = useState<{ projectId: string; projectName: string } | null>(null)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
+  // Tipo con el que se abrió la edición: solo se manda si cambió
+  const [originalType, setOriginalType] = useState<ProjectType | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [signatureImageFile, setSignatureImageFile] = useState<File | null>(null)
   const [signatureImagePreview, setSignatureImagePreview] = useState<string | null>(null)
@@ -34,6 +76,7 @@ export function ProjectManagement() {
   // esta desactivado, asi que no hay destinatarios que declarar.
   const [newProject, setNewProject] = useState<Partial<CreateProjectDTO>>({
     name: "",
+    projectType: "solar",
   })
 
   const { toasts, success, error: showError, removeToast } = useToast()
@@ -74,6 +117,7 @@ export function ProjectManagement() {
     try {
       const project = await projectsService.create({
         name: newProject.name,
+        projectType: newProject.projectType ?? "solar",
       })
       addProject(project)
       resetForm()
@@ -94,6 +138,10 @@ export function ProjectManagement() {
         name: editingProject.name,
         signatureName: editingProject.signatureName || undefined,
         signaturePosition: editingProject.signaturePosition || undefined,
+        // El backend lo rechaza (409) si ya hay partes, Totales o Curva S
+        ...(editingProject.projectType !== originalType
+          ? { projectType: editingProject.projectType }
+          : {}),
       })
       
       // Subir imagen de firma si hay una nueva seleccionada
@@ -107,8 +155,11 @@ export function ProjectManagement() {
       updateProject(editingProject.id, updated)
       setEditingProject(null)
       success("Proyecto actualizado", "Los cambios se han guardado correctamente")
-    } catch (err) {
-      showError("Error", "No se pudo actualizar el proyecto")
+    } catch (err: any) {
+      showError(
+        "Error",
+        err?.code === "409" ? err.message : "No se pudo actualizar el proyecto",
+      )
     } finally {
       setIsSaving(false)
       setIsUploadingSignature(false)
@@ -144,6 +195,7 @@ export function ProjectManagement() {
   const resetForm = () => {
     setNewProject({
       name: "",
+      projectType: "solar",
     })
     setShowNewForm(false)
     setSignatureImageFile(null)
@@ -157,6 +209,7 @@ export function ProjectManagement() {
         <TotalsSetup
           projectId={showTotalsForm.projectId}
           projectName={showTotalsForm.projectName}
+          projectType={showTotalsForm.projectType}
           onBack={() => setShowTotalsForm(null)}
         />
       </>
@@ -176,6 +229,19 @@ export function ProjectManagement() {
     )
   }
 
+  if (showWeightsForm) {
+    return (
+      <>
+        <ToastContainer toasts={toasts} onClose={removeToast} />
+        <WeightsSetup
+          projectId={showWeightsForm.projectId}
+          projectName={showWeightsForm.projectName}
+          onBack={() => setShowWeightsForm(null)}
+        />
+      </>
+    )
+  }
+
   if (showCurveForm) {
     return (
       <>
@@ -183,6 +249,7 @@ export function ProjectManagement() {
         <TheoreticalCurveSetup
           projectId={showCurveForm.projectId}
           projectName={showCurveForm.projectName}
+          projectType={showCurveForm.projectType}
           onBack={() => setShowCurveForm(null)}
         />
       </>
@@ -221,11 +288,24 @@ export function ProjectManagement() {
                 </Label>
                 <Input
                   id="project-name"
-                  placeholder="Ej: Instalación Solar - Fase 2"
+                  placeholder="Ej: Parque Solar Norte - Fase 2"
                   value={newProject.name || ""}
                   onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
                   className="bg-input border-border text-foreground text-sm"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs md:text-sm font-medium text-foreground block">Tipo de proyecto</Label>
+                <ProjectTypeSelector
+                  value={newProject.projectType ?? "solar"}
+                  onChange={(projectType) => setNewProject({ ...newProject, projectType })}
+                  disabled={isSaving}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Define las actividades del parte diario, de Totales y de la Curva S. Solo se puede
+                  cambiar mientras el proyecto no tenga partes, Totales ni Curva S cargados.
+                </p>
               </div>
 
               <div className="flex gap-3 pt-4 border-t border-border">
@@ -266,6 +346,18 @@ export function ProjectManagement() {
                   onChange={(e) => setEditingProject({ ...editingProject, name: e.target.value })}
                   className="bg-input border-border text-foreground text-sm"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs md:text-sm font-medium text-foreground block">Tipo de proyecto</Label>
+                <ProjectTypeSelector
+                  value={editingProject.projectType ?? "solar"}
+                  onChange={(projectType) => setEditingProject({ ...editingProject, projectType })}
+                  disabled={isSaving}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Solo se puede cambiar mientras el proyecto no tenga partes, Totales ni Curva S cargados.
+                </p>
               </div>
 
               {/* Firma de Responsable */}
@@ -403,6 +495,9 @@ export function ProjectManagement() {
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="text-lg font-semibold text-foreground">{project.name}</h3>
+                      <span className="inline-block mt-1 mr-1 px-2 py-0.5 text-[10px] rounded-full bg-muted text-muted-foreground">
+                        {PROJECT_TYPE_LABELS[project.projectType ?? "solar"]}
+                      </span>
                       {project.hasBaseline && (
                         <span className="inline-block mt-1 px-2 py-0.5 text-[10px] rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
                           Totales configurados
@@ -412,7 +507,10 @@ export function ProjectManagement() {
                     <div className="flex flex-wrap items-center justify-end gap-2 md:gap-3">
                       {canEdit && (
                         <button
-                          onClick={() => setEditingProject(project)}
+                          onClick={() => {
+                            setEditingProject(project)
+                            setOriginalType(project.projectType ?? "solar")
+                          }}
                           className="text-primary hover:text-primary/80 text-sm font-medium"
                         >
                           Editar
@@ -420,7 +518,7 @@ export function ProjectManagement() {
                       )}
                       {canWriteTotals && (
                         <button
-                          onClick={() => setShowTotalsForm({ projectId: project.id, projectName: project.name })}
+                          onClick={() => setShowTotalsForm({ projectId: project.id, projectName: project.name, projectType: project.projectType ?? "solar" })}
                           className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#d68f2d] text-[#d68f2d] bg-white hover:bg-[#d68f2d] hover:text-[#23190f] transition-colors dark:bg-transparent dark:border-[#d68f2d] dark:text-[#e8a94f] dark:hover:bg-[#d68f2d] dark:hover:text-[#23190f]"
                         >
                           Totales
@@ -428,10 +526,19 @@ export function ProjectManagement() {
                       )}
                       {canWriteTotals && (
                         <button
-                          onClick={() => setShowCurveForm({ projectId: project.id, projectName: project.name })}
+                          onClick={() => setShowCurveForm({ projectId: project.id, projectName: project.name, projectType: project.projectType ?? "solar" })}
                           className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#d68f2d] text-[#d68f2d] bg-white hover:bg-[#d68f2d] hover:text-[#23190f] transition-colors dark:bg-transparent dark:border-[#d68f2d] dark:text-[#e8a94f] dark:hover:bg-[#d68f2d] dark:hover:text-[#23190f]"
                         >
                           Curva S
+                        </button>
+                      )}
+                      {/* Ponderación editable: solo BESS (en Solar es fija) */}
+                      {canWriteTotals && project.projectType === "bess" && (
+                        <button
+                          onClick={() => setShowWeightsForm({ projectId: project.id, projectName: project.name, projectType: "bess" })}
+                          className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#d68f2d] text-[#d68f2d] bg-white hover:bg-[#d68f2d] hover:text-[#23190f] transition-colors dark:bg-transparent dark:border-[#d68f2d] dark:text-[#e8a94f] dark:hover:bg-[#d68f2d] dark:hover:text-[#23190f]"
+                        >
+                          Ponderación
                         </button>
                       )}
                       {canImportWorkers && (

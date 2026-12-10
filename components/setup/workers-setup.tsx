@@ -84,7 +84,7 @@ export function WorkersSetup({ projectId, projectName, onBack }: WorkersSetupPro
       )
       await load()
     } catch (err: any) {
-      const rows: WorkersImportError[] = err?.data?.errors ?? []
+      const rows: WorkersImportError[] = err?.details ?? []
       setImportErrors(rows)
       showError(
         "No se pudo importar",

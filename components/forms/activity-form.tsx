@@ -9,11 +9,14 @@ import { ChevronDown, ChevronUp } from "lucide-react"
 import {
   ACTIVITY_CATEGORIES,
   acceptsComponent,
+  activityCategoriesFor,
+  categoryBelongsTo,
   componentLabel,
   componentOptions,
+  requiresComponent,
   unitFor,
 } from "@/lib/constants/activities"
-import type { ActivityCategory } from "@/lib/types"
+import type { ActivityCategory, ProjectType } from "@/lib/types"
 
 interface Activity {
   id: string
@@ -34,9 +37,11 @@ interface ActivityFormProps {
   onUpdate: (id: string, field: keyof Activity, value: string) => void
   onRemove: () => void
   canRemove: boolean
+  /** Tipo del proyecto del parte: decide qué catálogo se ofrece (Solar o BESS). */
+  projectType: ProjectType
 }
 
-export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove }: ActivityFormProps) {
+export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove, projectType }: ActivityFormProps) {
   const [selectedCategory, setSelectedCategory] = useState<ActivityCategory | null>(null)
   const [selectedSubActivity, setSelectedSubActivity] = useState<string | null>(null)
   const [selectedComponent, setSelectedComponent] = useState<string | null>(null)
@@ -44,7 +49,7 @@ export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove }:
 
   // Inicializar estados locales con los valores de la actividad si existen (modo edición)
   useEffect(() => {
-    if (activity.category && activity.category in ACTIVITY_CATEGORIES) {
+    if (activity.category && categoryBelongsTo(activity.category, projectType)) {
       setSelectedCategory(activity.category as ActivityCategory)
     }
     if (activity.subActivity) {
@@ -114,8 +119,10 @@ export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove }:
 
   const handleComponentSelect = (component: string) => {
     if (!selectedCategory) return
-    // Volver a tocar la misma opción la deselecciona: el campo es opcional
-    const next = selectedComponent === component ? null : component
+    // Volver a tocar la misma opción la deselecciona, salvo donde el campo es
+    // obligatorio (el equipo en Montaje de Equipos BESS)
+    const next =
+      selectedComponent === component && !requiresComponent(selectedCategory) ? null : component
     setSelectedComponent(next)
 
     onUpdate(activity.id, "component", next ?? "")
@@ -168,18 +175,18 @@ export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove }:
           <div className="space-y-2">
             <Label className="text-xs md:text-sm font-medium text-foreground">Tipo de Actividad</Label>
             <div className="flex flex-wrap gap-2">
-              {(Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[]).map((key) => (
+              {activityCategoriesFor(projectType).map((cat) => (
                 <button
-                  key={key}
+                  key={cat.id}
                   type="button"
-                  onClick={() => handleCategorySelect(key)}
+                  onClick={() => handleCategorySelect(cat.id)}
                   className={`px-3 py-2 text-xs md:text-sm rounded-lg border-2 transition-all ${
-                    selectedCategory === key
+                    selectedCategory === cat.id
                       ? "border-primary bg-primary/10 text-primary font-medium"
                       : "border-border bg-background text-foreground hover:border-primary/50"
                   }`}
                 >
-                  {ACTIVITY_CATEGORIES[key].label}
+                  {cat.label}
                 </button>
               ))}
             </div>
@@ -222,7 +229,13 @@ export function ActivityForm({ activity, index, onUpdate, onRemove, canRemove }:
             <div className="space-y-2">
               <Label className="text-xs md:text-sm font-medium text-foreground">
                 {componentLabel(selectedCategory)}{" "}
-                <span className="text-muted-foreground font-normal">(opcional)</span>
+                {requiresComponent(selectedCategory) ? (
+                  <>
+                    <span className="text-destructive">*</span> (Requerido)
+                  </>
+                ) : (
+                  <span className="text-muted-foreground font-normal">(opcional)</span>
+                )}
               </Label>
               <div className="flex flex-wrap gap-2">
                 {availableComponents.map((option) => (

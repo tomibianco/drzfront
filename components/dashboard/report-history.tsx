@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { DailyReportForm } from "@/components/forms/daily-report-form"
@@ -11,15 +11,10 @@ import { useReports } from "@/lib/hooks/useReports"
 import { useProjects, usePermissions } from "@/lib/hooks"
 import { useToast, ToastContainer } from "@/components/ui/toast"
 import { Dialog } from "@/components/ui/dialog"
-import { ACTIVITY_CATEGORIES, REPORT_STATUS_LABELS } from "@/lib/constants/activities"
+import { REPORT_STATUS_LABELS, filterCategoriesFor } from "@/lib/constants/activities"
 import type { DailyReport, ReportFilters } from "@/lib/types"
 import { formatDateLocal } from "@/lib/utils"
 import { decodeHtmlEntities } from "@/lib/utils/sanitize"
-
-// Categorías de actividades para filtros
-const activityCategories = Object.values(ACTIVITY_CATEGORIES)
-  .filter(cat => !cat.isCustom)
-  .map(cat => ({ id: cat.id, label: cat.label }))
 
 export function ReportHistory() {
   const [showNewReportForm, setShowNewReportForm] = useState(false)
@@ -42,6 +37,21 @@ export function ReportHistory() {
 
   // Hooks de datos
   const { projects, loadProjects } = useProjects()
+
+  // Categorías para el filtro por actividad: las del tipo del proyecto
+  // elegido (Solar o BESS); con "todos", las de los tipos presentes.
+  const activityCategories = useMemo(() => {
+    const scope = filterProject === "todos" ? projects : projects.filter(p => p.id === filterProject)
+    return filterCategoriesFor(scope.map(p => p.projectType ?? "solar"), { includeCustom: false })
+      .map(cat => ({ id: cat.id, label: cat.label }))
+  }, [projects, filterProject])
+
+  // Una actividad que no es del tipo del proyecto nuevo deja de filtrar
+  useEffect(() => {
+    if (filterActivity !== "todas" && !activityCategories.some(c => c.id === filterActivity)) {
+      setFilterActivity("todas")
+    }
+  }, [activityCategories, filterActivity])
   const {
     reports,
     isLoading,

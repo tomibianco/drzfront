@@ -3,6 +3,7 @@ import type {
   ProjectTotalItem,
   ProjectTotalManualItem,
   ProjectTotals,
+  ProjectType,
   TotalsImportResult,
 } from '@/lib/types';
 
@@ -15,9 +16,13 @@ const ENDPOINT = '/project-totals';
  * sube la plantilla Excel completada.
  */
 export const projectTotalsService = {
-  /** Descarga la plantilla vacía, generada desde el catálogo del backend. */
-  async downloadTemplate(): Promise<void> {
-    await apiClient.downloadFile(`${ENDPOINT}/template`, 'Plantilla_Totales.xlsx');
+  /**
+   * Descarga la plantilla vacía del tipo de proyecto, generada desde su
+   * catálogo en el backend. La de un tipo se rechaza al importar en el otro.
+   */
+  async downloadTemplate(projectType: ProjectType = 'solar'): Promise<void> {
+    const filename = projectType === 'bess' ? 'Plantilla_Totales_BESS.xlsx' : 'Plantilla_Totales.xlsx';
+    await apiClient.downloadFile(`${ENDPOINT}/template?projectType=${projectType}`, filename);
   },
 
   /** Totales cargados de un proyecto, en el orden del catálogo. */

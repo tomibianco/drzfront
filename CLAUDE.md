@@ -30,7 +30,7 @@ Server-side requests also read `API_URL` (internal network URL) with fallback to
 
 ## Architecture
 
-**Grupo Zenit** is a Next.js 16 PWA for managing daily reports on solar photovoltaic installation projects. The app is Spanish-language throughout (UI, variable names, comments).
+**Grupo Zenit** is a Next.js 16 PWA for managing daily reports on solar photovoltaic and BESS (battery storage) installation projects. The app is Spanish-language throughout (UI, variable names, comments).
 
 ### Auth & Multi-tenancy
 
@@ -262,3 +262,27 @@ These files **must exist** or the app fails to compile:
 ## Date Utilities
 
 Always use `formatDateLocal(dateStr, options?)` from `lib/utils` for displaying dates. Avoid `new Date(dateStr)` directly on `YYYY-MM-DD` strings — it parses as UTC midnight and shifts the day in negative-offset timezones.
+
+### Proyectos Solar / BESS
+
+`Project.projectType` (`'solar' | 'bess'`) decide el catálogo de actividades.
+`lib/constants/activities.ts` tiene un bloque por tipo
+(`SOLAR_ACTIVITY_CATEGORIES`, `BESS_ACTIVITY_CATEGORIES`, espejo del backend,
+con test de sincronía en `drzback/tests/test_activity_catalog.py`) y
+`ACTIVITY_CATEGORIES`, que los junta **solo para buscar por id** (etiquetas en
+historial, vista previa, Tablero).
+
+- Todo lo que **recorre** el catálogo usa el del proyecto:
+  `activityCategoriesFor(tipo)` (selector del parte, Curva S) y
+  `filterCategoriesFor(tipos)` (filtros de Avances e historial: el tipo del
+  proyecto elegido, o los tipos presentes con "todos").
+- El parte valida antes de enviar lo mismo que el backend
+  (`categoryBelongsTo`, `requiresComponent`) y, al cambiar a un proyecto de
+  otro tipo, descarta las actividades cargadas.
+- Configuración → Proyectos: el tipo se elige al crear (y se puede cambiar
+  mientras el proyecto esté vacío; el backend responde 409 si no). Totales y
+  Curva S descargan la plantilla del tipo (`?projectType=`). Los proyectos BESS
+  suman el botón **Ponderación** (`components/setup/weights-setup.tsx`,
+  `projectWeightsService`), con el mismo permiso que Totales.
+- Los errores de importación con filas a corregir llegan en `err.details` (el
+  `ApiError` del cliente), no en `err.data`.

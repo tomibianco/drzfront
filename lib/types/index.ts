@@ -99,10 +99,18 @@ export interface MeResponse {
 // PROYECTO
 // ============================================
 
+/**
+ * Solar (parque fotovoltaico) o BESS (almacenamiento en baterías). Decide el
+ * catálogo de actividades del proyecto: qué se reporta en el parte, qué ítems
+ * tiene su alcance y con qué pesos se mide su avance.
+ */
+export type ProjectType = 'solar' | 'bess';
+
 export interface Project {
   id: string;
   name: string;
   companyId: string;
+  projectType: ProjectType;
   hasBaseline: boolean;
   /** Tiene al menos un parte diario enviado. Tablero y Avances ocultan los que no. */
   hasReports: boolean;
@@ -118,10 +126,13 @@ export interface Project {
 
 export interface CreateProjectDTO {
   name: string;
+  projectType?: ProjectType;
 }
 
 export interface UpdateProjectDTO {
   name?: string;
+  /** El backend lo rechaza (409) si el proyecto ya tiene partes, Totales o Curva S. */
+  projectType?: ProjectType;
   startDate?: string | null;
   signatureName?: string;
   signaturePosition?: string;
@@ -308,6 +319,15 @@ export type ActivityCategory =
   | 'cmm'
   | 'lamt'
   | 'comisionado'
+  // BESS (ver BESS_ACTIVITY_CATEGORIES en lib/constants/activities.ts)
+  | 'bessMovimientoSuelos'
+  | 'bessMuroPerimetral'
+  | 'bessMallaPat'
+  | 'bessFundaciones'
+  | 'bessTendidoCable'
+  | 'bessMontajeEquipos'
+  | 'bessTerminales'
+  | 'bessEnsayos'
   | 'otras';
 
 export interface ActivityEntry {
@@ -1025,4 +1045,45 @@ export interface ReportWorkforceEntry {
   funcion: string;
   tipo: WorkerType;
   hours: number;
+}
+
+// ─── Ponderación de actividades (solo proyectos BESS) ───────────────────────
+
+export interface ItemWeight {
+  category: ActivityCategory;
+  subActivity: string;
+  component: string;
+  label: string;
+  unit: string;
+  /** % dentro de su actividad. */
+  weight: number;
+  /** % del proyecto completo (actividad × sub-actividad). */
+  globalWeight: number;
+}
+
+export interface CategoryWeight {
+  category: ActivityCategory;
+  label: string;
+  /** % del proyecto. */
+  weight: number;
+  items: ItemWeight[];
+}
+
+export interface ProjectWeights {
+  projectId: string;
+  /** El proyecto usa la ponderación base (nunca se editó). */
+  isDefault: boolean;
+  updatedAt: string | null;
+  categories: CategoryWeight[];
+}
+
+export interface ProjectWeightsUpdate {
+  categories: Array<{ category: ActivityCategory; weight: number }>;
+  items: Array<{ category: ActivityCategory; subActivity: string; component: string; weight: number }>;
+}
+
+export interface WeightsImportResult {
+  projectId: string;
+  categories: number;
+  items: number;
 }
