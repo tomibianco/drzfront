@@ -7,18 +7,14 @@ import { DateRangePicker } from "@/components/ui/date-range-picker"
 import { ChevronDown, Loader2, BarChart3 } from "lucide-react"
 import { useProjects } from "@/lib/hooks"
 import { useDashboard } from "@/lib/hooks/useDashboard"
-import { ACTIVITY_CATEGORIES } from "@/lib/constants/activities"
+import { ACTIVITY_CATEGORIES, filterCategoriesFor } from "@/lib/constants/activities"
 import type { ProjectWorkProgress } from "@/lib/types"
 
 // Actividades disponibles para filtrar (las mismas del formulario de nuevo
 // reporte). Se filtra por ID y se muestra el label: el ID es estable, el label
 // puede cambiar y dejaría el filtro sin matchear en silencio.
-const allActivities = Object.values(ACTIVITY_CATEGORIES)
-  .filter(cat => !cat.isCustom)
-  .map(cat => ({ id: cat.id, label: cat.label }))
-
 const activityLabel = (id: string) =>
-  allActivities.find(a => a.id === id)?.label ?? id
+  ACTIVITY_CATEGORIES[id as keyof typeof ACTIVITY_CATEGORIES]?.label ?? id
 
 export function DashboardOverview() {
   const [selectedProject, setSelectedProject] = useState<string>("all")
@@ -35,6 +31,23 @@ export function DashboardOverview() {
   // tienen flota cargada no tienen nada que mostrar acá. El backend ya los
   // excluye de los datos agregados; esto los saca también de los filtros.
   const projectsWithReports = useMemo(() => projects.filter((p) => p.hasReports), [projects])
+  // El filtro por actividad ofrece el catálogo del tipo del proyecto elegido
+  // (Solar o BESS); con "todos", el de los tipos presentes.
+  const allActivities = useMemo(() => {
+    const scope =
+      selectedProject === "all"
+        ? projectsWithReports
+        : projectsWithReports.filter((p) => p.id === selectedProject)
+    return filterCategoriesFor(scope.map((p) => p.projectType ?? "solar"), { includeCustom: false })
+      .map(cat => ({ id: cat.id, label: cat.label }))
+  }, [projectsWithReports, selectedProject])
+
+  // Una actividad que no es del tipo del proyecto nuevo deja de filtrar
+  useEffect(() => {
+    if (selectedActivity !== "all" && !allActivities.some(a => a.id === selectedActivity)) {
+      setSelectedActivity("all")
+    }
+  }, [allActivities, selectedActivity])
   const {
     allWorkProgress,
     workProgress,

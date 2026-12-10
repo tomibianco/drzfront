@@ -3,6 +3,7 @@ import type {
   TheoreticalCurve,
   CreateTheoreticalCurveDTO,
   CurveImportResult,
+  ProjectType,
 } from '@/lib/types';
 
 const ENDPOINT = '/theoretical-curves';
@@ -49,9 +50,10 @@ export const theoreticalCurvesService = {
     return apiClient.delete(`${ENDPOINT}/${projectId}`);
   },
 
-  /** Descarga la plantilla vacía para completar la curva en Excel. */
-  async downloadTemplate(): Promise<void> {
-    await apiClient.downloadFile(`${ENDPOINT}/template`, 'Plantilla_Curva_S.xlsx');
+  /** Descarga la plantilla vacía del tipo de proyecto para completar la curva en Excel. */
+  async downloadTemplate(projectType: ProjectType = 'solar'): Promise<void> {
+    const filename = projectType === 'bess' ? 'Plantilla_Curva_S_BESS.xlsx' : 'Plantilla_Curva_S.xlsx';
+    await apiClient.downloadFile(`${ENDPOINT}/template?projectType=${projectType}`, filename);
   },
 
   /**

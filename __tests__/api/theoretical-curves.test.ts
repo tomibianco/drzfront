@@ -90,7 +90,14 @@ describe('theoreticalCurvesService', () => {
   it('descarga la plantilla con nombre de archivo', async () => {
     await theoreticalCurvesService.downloadTemplate();
     expect(apiClient.downloadFile).toHaveBeenCalledWith(
-      '/theoretical-curves/template', 'Plantilla_Curva_S.xlsx',
+      '/theoretical-curves/template?projectType=solar', 'Plantilla_Curva_S.xlsx',
+    );
+  });
+
+  it('descarga la plantilla BESS para un proyecto BESS', async () => {
+    await theoreticalCurvesService.downloadTemplate('bess');
+    expect(apiClient.downloadFile).toHaveBeenCalledWith(
+      '/theoretical-curves/template?projectType=bess', 'Plantilla_Curva_S_BESS.xlsx',
     );
   });
 

@@ -11,23 +11,17 @@ import {
 } from "lucide-react"
 import { useToast, ToastContainer } from "@/components/ui/toast"
 import { theoreticalCurvesService, projectsService } from "@/lib/api"
-import { ACTIVITY_CATEGORIES } from "@/lib/constants/activities"
+import { activityCategoriesFor } from "@/lib/constants/activities"
 import { validateSpreadsheetFile } from "@/lib/utils/sanitize"
-import type { ActivityCategory, UncoveredActivity } from "@/lib/types"
+import type { ActivityCategory, ProjectType, UncoveredActivity } from "@/lib/types"
 
 interface TheoreticalCurveSetupProps {
   projectId: string
   projectName: string
+  /** Decide qué actividades se planifican (catálogo Solar o BESS). */
+  projectType: ProjectType
   onBack?: () => void
 }
-
-/**
- * Las actividades planificables, en orden de catálogo.
- *
- * Se saltea la libre ("Otras"): no tiene alcance contractual, así que tampoco
- * tiene peso con el que ponderar ni plan teórico. El backend la rechaza.
- */
-const PLANNABLE = Object.values(ACTIVITY_CATEGORIES).filter(cat => !cat.isCustom)
 
 /** El plan en edición: actividad -> semana -> avance acumulado. */
 type Plan = Partial<Record<ActivityCategory, Record<number, number>>>
@@ -35,7 +29,18 @@ type Plan = Partial<Record<ActivityCategory, Record<number, number>>>
 const DEFAULT_WEEKS = 26
 const MAX_WEEKS = 520
 
-export function TheoreticalCurveSetup({ projectId, projectName, onBack }: TheoreticalCurveSetupProps) {
+export function TheoreticalCurveSetup({ projectId, projectName, projectType, onBack }: TheoreticalCurveSetupProps) {
+  /**
+   * Las actividades planificables del tipo de proyecto, en orden de catálogo.
+   *
+   * Se saltea la libre ("Otras"): no tiene alcance contractual, así que tampoco
+   * tiene peso con el que ponderar ni plan teórico. El backend la rechaza, y
+   * también rechaza una actividad del otro tipo de proyecto.
+   */
+  const PLANNABLE = useMemo(
+    () => activityCategoriesFor(projectType).filter(cat => !cat.isCustom),
+    [projectType],
+  )
   const [plan, setPlan] = useState<Plan>({})
   const [weekCount, setWeekCount] = useState(0)
   const [weights, setWeights] = useState<Partial<Record<ActivityCategory, number>>>({})
@@ -109,7 +114,7 @@ export function TheoreticalCurveSetup({ projectId, projectName, onBack }: Theore
       )
     } catch (err: any) {
       // El backend rechaza el archivo entero y devuelve qué celdas corregir
-      const rows = err?.data?.errors ?? []
+      const rows = err?.details ?? []
       setImportErrors(rows)
       showError(
         "No se pudo importar",
@@ -149,7 +154,7 @@ export function TheoreticalCurveSetup({ projectId, projectName, onBack }: Theore
   /** Actividades que tienen al menos un valor cargado. */
   const plannedCategories = useMemo(
     () => PLANNABLE.filter(cat => Object.keys(plan[cat.id] ?? {}).length > 0),
-    [plan],
+    [plan, PLANNABLE],
   )
 
   /**
@@ -370,7 +375,7 @@ export function TheoreticalCurveSetup({ projectId, projectName, onBack }: Theore
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
-                onClick={() => void theoreticalCurvesService.downloadTemplate()}
+                onClick={() => void theoreticalCurvesService.downloadTemplate(projectType)}
                 className="text-sm"
               >
                 <Download className="w-4 h-4 mr-2" />

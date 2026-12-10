@@ -11,11 +11,13 @@ import { ToastContainer, useToast } from "@/components/ui/toast"
 import { useProjectTotals } from "@/lib/hooks/useProjectTotals"
 import { usePermissions } from "@/lib/hooks"
 import { validateSpreadsheetFile } from "@/lib/utils/sanitize"
-import type { ProjectTotalItem, ProjectTotalManualItem, TotalsImportError } from "@/lib/types"
+import type { ProjectTotalItem, ProjectTotalManualItem, ProjectType, TotalsImportError } from "@/lib/types"
 
 interface TotalsSetupProps {
   projectId: string
   projectName: string
+  /** Decide qué plantilla se descarga (catálogo Solar o BESS). La tabla manual ya viene del backend según el tipo. */
+  projectType: ProjectType
   onBack?: () => void
 }
 
@@ -41,7 +43,7 @@ const itemKey = (item: Pick<ProjectTotalItem, "category" | "subActivity" | "comp
  * cantidad. Lo manual existe porque ingeniería confirma algunas cantidades
  * después del onboarding: esas quedan en NO hasta tener el número.
  */
-export function TotalsSetup({ projectId, projectName, onBack }: TotalsSetupProps) {
+export function TotalsSetup({ projectId, projectName, projectType, onBack }: TotalsSetupProps) {
   const { totals, isLoading, isSaving, loadTotals, importTemplate, saveItems, downloadTemplate } =
     useProjectTotals()
   const { can } = usePermissions()
@@ -138,7 +140,7 @@ export function TotalsSetup({ projectId, projectName, onBack }: TotalsSetupProps
       )
     } catch (err: any) {
       // El backend rechaza el archivo entero y devuelve qué filas corregir
-      const rows: TotalsImportError[] = err?.data?.errors ?? []
+      const rows: TotalsImportError[] = err?.details ?? []
       setImportErrors(rows)
       showError(
         "No se pudo importar",
@@ -229,7 +231,7 @@ export function TotalsSetup({ projectId, projectName, onBack }: TotalsSetupProps
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void downloadTemplate()} className="text-sm">
+            <Button variant="outline" onClick={() => void downloadTemplate(projectType)} className="text-sm">
               <Download className="w-4 h-4 mr-2" />
               Descargar plantilla
             </Button>
